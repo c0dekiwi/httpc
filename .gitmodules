@@ -1,0 +1,3 @@
+[submodule "libk"]
+	path = libk
+	url = git@github.com:c0dekiwi/libk.git
