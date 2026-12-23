@@ -65,7 +65,8 @@ t_http parse_http(t_ksv req)
 		else if (k_strcmp(req.str, "Upgrade-Insecure-Requests") == ':')
 			header_prop = &http.upgrade_insecure_requests;
 		else
-			k_printf("%s:%d: ERROR: Unknown header property: %s\n", __FILE__, __LINE__, req.str);
+			k_fprintf(2, "%s:%d: ERROR: Unknown header property: %s\n",
+				__FILE__, __LINE__, req.str);
 
 		k_sv_trim_start(&req, k_isgraph);
 		k_sv_trim_nstart(&req, 1);
