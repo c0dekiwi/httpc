@@ -12,11 +12,14 @@
 
 #include "server.h"
 
-static volatile sig_atomic_t running = 1;
+t_thread_pool					thread_pool = {0};
+static volatile sig_atomic_t	running = 1;
 void handle_signal(int signal)
 {
 	(void)signal;
 	running = 0;
+	k_printf("\e[0G\e[K\nClosing threads...\n");
+	pool_shutdown(&thread_pool);
 }
 
 void	handle_client(int client_fd, size_t thread_id)
@@ -62,7 +65,6 @@ int main(void)
 
 
 
-	t_thread_pool	thread_pool;
 	int				server_fd;
 	int				client_fd;
 	saddr_in_t		address;
@@ -98,9 +100,8 @@ int main(void)
 		pool_submit(&thread_pool, client_fd);
 //		handle_client(client_fd, 0);
 	}
-	k_printf("\e[0G\e[K\nStopping server...\n");
+	k_printf("\e[0G\e[KLiberating resources...\n");
 
-	pool_shutdown(&thread_pool);
 	close(server_fd);
 
 	k_printf("Server stopped.\n");
