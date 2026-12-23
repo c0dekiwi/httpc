@@ -50,11 +50,7 @@ bool receive_http(int client_fd, t_ksb *rb)
 
 	if (content_length_str) {
 		errno = 0;
-		long expected_length = k_atol(content_length_str + sizeof("Content-Length:"));
-		if (expected_length < 0) {
-			k_fprintf(2, "%s:%d: ERROR: Content-Length negative\n", __FILE__, __LINE__);
-			return false;
-		}
+		size_t expected_len = k_atoul(content_length_str + sizeof("Content-Length:"));
 		if (errno) {
 			k_fprintf(2, "%s:%d: ERROR: [%d] %s\n", __FILE__, __LINE__, errno, strerror(errno));
 			return false;
@@ -62,20 +58,22 @@ bool receive_http(int client_fd, t_ksb *rb)
 
 		char *content_line = k_strstr(rb->str, "\r\n\r\n") + 4;
 
-		for (size_t clen = k_strlen(content_line); clen < (size_t)expected_length; clen = k_strlen(content_line)) {
+		k_printf("\e[1;35mINFO:\e[0m %zu - %zu[%c] %zu[%c]\n",
+			expected_len, content_line, *content_line, rb->str, *rb->str);
+
+		expected_len += content_line - rb->str;
+		if (!k_sb_resize(rb, expected_len)) {
+			k_fprintf(2, "%s:%d: ERROR: k_sb_resize(): [%d] %s\n",
+				__FILE__, __LINE__, errno, strerror(errno));
+			return false;
+		}
+
+		while (rb->len < expected_len) {
 			k_printf("%s:%d: INFO: Missing part of content. Trying to read more.\n",
 				__FILE__, __LINE__);
 
 			errno = 0;
-			if (rb->cap <= rb->len) {
-				if (!k_sb_resize(rb, rb->cap * 2)) {
-					k_fprintf(2, "%s:%d: ERROR: k_sb_resize(): [%d] %s\n",
-						__FILE__, __LINE__, errno, strerror(errno));
-					return false;
-				}
-			}
-
-			int w = read(client_fd, &rb->str[rb->len], expected_length - clen);
+			int w = read(client_fd, &rb->str[rb->len], expected_len - rb->len);
 			if (w < 0) {
 				k_fprintf(2, "%s:%d: ERROR: read(): [%d] %s\n",
 					__FILE__, __LINE__, errno, strerror(errno));
@@ -83,9 +81,10 @@ bool receive_http(int client_fd, t_ksb *rb)
 			}
 			rb->len += w;
 			rb->str[rb->len] = 0;
+			if (!w) break;
 		}
 
-		k_printf("INFO: %ld %zu %s\n\n", expected_length, k_strlen(content_line), content_line);
+		k_printf("INFO: %ld %zu %s\n\n", expected_len, k_strlen(content_line), content_line);
 	}
 
 	return true;
