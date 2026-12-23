@@ -33,7 +33,7 @@ void	handle_client(int client_fd, size_t thread_id)
 		http_response_500(client_fd);
 		goto _end;
 	}
-	k_printf("%s\n", read_buffer.str);
+	k_printf("[THREAD %zu]\n%s\n", thread_id, read_buffer.str);
 
 	t_http http_details = parse_http((t_ksv){.str=read_buffer.str,.len=read_buffer.len});
 	if (!http_details.method) {

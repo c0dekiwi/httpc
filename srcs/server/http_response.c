@@ -43,11 +43,15 @@ bool receive_http(int client_fd, t_ksb *rb)
 		}
 		rb->len += w;
 		rb->str[rb->len] = 0;
+		if (!w) break;
+	}
+	if (!k_strstr(rb->str, "\r\n\r\n")) {
+		k_fprintf(2, "%s:%d: ERROR: Empty line not found before end of transmission.\n",
+			__FILE__, __LINE__);
+		return false;
 	}
 
 	char *content_length_str = k_strstr(rb->str, "Content-Length: ");
-	k_printf("\nINFO: Content length: %s\n", content_length_str);
-
 	if (content_length_str) {
 		errno = 0;
 		size_t expected_len = k_atoul(content_length_str + sizeof("Content-Length:"));
@@ -57,16 +61,14 @@ bool receive_http(int client_fd, t_ksb *rb)
 		}
 
 		char *content_line = k_strstr(rb->str, "\r\n\r\n") + 4;
-
-		k_printf("\e[1;35mINFO:\e[0m %zu - %zu[%c] %zu[%c]\n",
-			expected_len, content_line, *content_line, rb->str, *rb->str);
-
 		expected_len += content_line - rb->str;
 		if (!k_sb_resize(rb, expected_len)) {
 			k_fprintf(2, "%s:%d: ERROR: k_sb_resize(): [%d] %s\n",
 				__FILE__, __LINE__, errno, strerror(errno));
 			return false;
 		}
+//		k_printf("\e[1;35mINFO:\e[0m %zu - %zu[%c] %zu[%c]\n",
+//			expected_len, content_line, *content_line, rb->str, *rb->str);
 
 		while (rb->len < expected_len) {
 			k_printf("%s:%d: INFO: Missing part of content. Trying to read more.\n",
@@ -83,8 +85,13 @@ bool receive_http(int client_fd, t_ksb *rb)
 			rb->str[rb->len] = 0;
 			if (!w) break;
 		}
+		if (rb->len < expected_len) {
+			k_fprintf(2, "%s:%d: ERROR: Did not retreive full content before end of transmission.\n",
+				__FILE__, __LINE__);
+			return false;
+		}
 
-		k_printf("INFO: %ld %zu %s\n\n", expected_len, k_strlen(content_line), content_line);
+//		k_printf("INFO: %ld %zu %s\n\n", expected_len, k_strlen(content_line), content_line);
 	}
 
 	return true;
