@@ -24,7 +24,7 @@ void	handle_client(int client_fd, size_t thread_id)
 	t_ksb		read_buffer = {0};
 	errno = 0;
 	if (!k_sb_resize(&read_buffer, BUFFER_SIZE)) {
-		k_printf("[THREAD %d]%s:%d: ERROR: k_sb_resize(): [%d] %s\n",
+		k_fprintf(2, "[THREAD %d]%s:%d: ERROR: k_sb_resize(): [%d] %s\n",
 			thread_id, __FILE__, __LINE__, errno, strerror(errno));
 		return;
 	}
@@ -37,14 +37,14 @@ void	handle_client(int client_fd, size_t thread_id)
 
 	t_http http_details = parse_http((t_ksv){.str=read_buffer.str,.len=read_buffer.len});
 	if (!http_details.method) {
-		k_printf("[THREAD %zu]%s:%d: ERROR: Could not parse HTTP request\n",
+		k_fprintf(2, "[THREAD %zu]%s:%d: ERROR: Could not parse HTTP request\n",
 			thread_id, __FILE__, __LINE__);
 		http_response_500(client_fd);
 		goto _end;
 	}
 
 	if (!route_http(client_fd, http_details))
-		k_printf("[THREAD %zu]%s:%d: ERROR: Failed routing\n",
+		k_fprintf(2, "[THREAD %zu]%s:%d: ERROR: Failed routing\n",
 			thread_id, __FILE__, __LINE__);
 _end:
 	close(client_fd);
@@ -90,7 +90,7 @@ int main(void)
 				continue;
 			if (!running)
 				break;
-			k_printf("%s:%d: ERROR: accept() failed\n[%d] %s\n",
+			k_fprintf(2, "%s:%d: ERROR: accept() failed\n[%d] %s\n",
 				__FILE__, __LINE__, errno, strerror(errno));
 			continue;
 		}

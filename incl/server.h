@@ -43,11 +43,10 @@ typedef struct http_request
 
 int		start_server(saddr_in_t *address, int *opt, int port);
 
-
-
 t_http	parse_http(t_ksv req);
-
-
+bool	send_file_to_client(int client_fd, char *filepath);
+bool	receive_http(int client_fd, t_ksb *rb);
+bool	route_http(int client_fd, t_http http);
 
 bool	http_response_sv(int client_fd, int status, char *reason, char *content_type, t_ksv body);
 bool	http_response(int client_fd, int status, char *reason, char *content_type, char *body);
@@ -56,14 +55,5 @@ bool	http_response_400(int client_fd);
 bool	http_response_404(int client_fd);
 bool	http_response_409(int client_fd);
 bool	http_response_500(int client_fd);
-
-bool	send_file_to_client(int client_fd, char *filepath);
-bool	receive_http(int client_fd, t_ksb *rb);
-
-
-
-bool	route_http(int client_fd, t_http http);
-
-bool	http_post_register(int client_fd, t_http http);
 
 #endif // SERVER_H

@@ -20,7 +20,6 @@ SRCF= \
 		thread_pool.c \
 	) \
 	$(addprefix handlers/, \
-		register.c \
 	)
 SRCS=$(patsubst %, $(SRCD)/%, $(SRCF))
 

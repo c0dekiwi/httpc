@@ -10,6 +10,8 @@
 #include "libk_sb.h"
 #include "server.h"
 
+#include "http_responses.h"
+
 bool receive_http(int client_fd, t_ksb *rb)
 {
 	// TODO: Receive the HTTP request properly.
@@ -27,7 +29,7 @@ bool receive_http(int client_fd, t_ksb *rb)
 		errno = 0;
 		if (rb->cap <= rb->len) {
 			if (!k_sb_resize(rb, rb->cap * 2)) {
-				k_printf("%s:%d: ERROR: k_sb_resize(): [%d] %s\n",
+				k_fprintf(2, "%s:%d: ERROR: k_sb_resize(): [%d] %s\n",
 					__FILE__, __LINE__, errno, strerror(errno));
 				return false;
 			}
@@ -35,7 +37,7 @@ bool receive_http(int client_fd, t_ksb *rb)
 
 		int w = read(client_fd, &rb->str[rb->len], rb->cap - rb->len);
 		if (w < 0) {
-			k_printf("%s:%d: ERROR: read(): [%d] %s\n",
+			k_fprintf(2, "%s:%d: ERROR: read(): [%d] %s\n",
 				__FILE__, __LINE__, errno, strerror(errno));
 			return false;
 		}
@@ -50,11 +52,11 @@ bool receive_http(int client_fd, t_ksb *rb)
 		errno = 0;
 		long expected_length = k_atol(content_length_str + sizeof("Content-Length:"));
 		if (expected_length < 0) {
-			k_printf("%s:%d: ERROR: Content-Length negative\n", __FILE__, __LINE__);
+			k_fprintf(2, "%s:%d: ERROR: Content-Length negative\n", __FILE__, __LINE__);
 			return false;
 		}
 		if (errno) {
-			k_printf("%s:%d: ERROR: [%d] %s\n", __FILE__, __LINE__, errno, strerror(errno));
+			k_fprintf(2, "%s:%d: ERROR: [%d] %s\n", __FILE__, __LINE__, errno, strerror(errno));
 			return false;
 		}
 
@@ -67,7 +69,7 @@ bool receive_http(int client_fd, t_ksb *rb)
 			errno = 0;
 			if (rb->cap <= rb->len) {
 				if (!k_sb_resize(rb, rb->cap * 2)) {
-					k_printf("%s:%d: ERROR: k_sb_resize(): [%d] %s\n",
+					k_fprintf(2, "%s:%d: ERROR: k_sb_resize(): [%d] %s\n",
 						__FILE__, __LINE__, errno, strerror(errno));
 					return false;
 				}
@@ -75,7 +77,7 @@ bool receive_http(int client_fd, t_ksb *rb)
 
 			int w = read(client_fd, &rb->str[rb->len], expected_length - clen);
 			if (w < 0) {
-				k_printf("%s:%d: ERROR: read(): [%d] %s\n",
+				k_fprintf(2, "%s:%d: ERROR: read(): [%d] %s\n",
 					__FILE__, __LINE__, errno, strerror(errno));
 				return false;
 			}
@@ -97,7 +99,8 @@ bool send_ksv(int client_fd, t_ksv sv)
 		errno = 0;
 		int w = write(client_fd, &sv.str[bytes_sent], sv.len - bytes_sent);
 		if (w < 0) {
-			k_printf("%s:%d: ERROR: Write: [%d] %s\n", __FILE__, __LINE__, errno, strerror(errno));
+			k_fprintf(2, "%s:%d: ERROR: Write: [%d] %s\n",
+				__FILE__, __LINE__, errno, strerror(errno));
 			return false;
 		}
 		bytes_sent += w;
@@ -109,7 +112,7 @@ bool http_response_sv(int client_fd, int status, char *reason, char *content_typ
 {
 	char	header[BUFFER_SIZE] = {0};
 
-	snprintf(header, sizeof(header),
+	k_snprintf(header, sizeof(header),
 		"HTTP/1.1 %d %s\r\n"
 		"Content-Type: %s\r\n"
 		"Content-Length: %zu\r\n"
@@ -130,75 +133,51 @@ bool http_response(int client_fd, int status, char *reason, char *content_type, 
 
 bool http_response_400(int client_fd)
 {
-	return http_response(client_fd, 400, "Bad Request", "application/json",
-		"{"
-			"\"success\":false,"
-			"\"error\":{"
-				"\"code\":400,"
-				"\"message\":\"Invalid request data.\""
-			"}"
-		"}"
-	);
+	return http_response(client_fd, 400, "Bad Request",
+		HTTP400_TYPE, HTTP400_MESSAGE);
 }
 
 bool http_response_401(int client_fd)
 {
-	return http_response(client_fd, 401, "Unauthorized", NULL, NULL);
+	return http_response(client_fd, 401, "Unauthorized",
+		HTTP401_TYPE, HTTP401_MESSAGE);
 }
 
 bool http_response_403(int client_fd)
 {
-	return http_response(client_fd, 403, "Forbidden", NULL, NULL);
+	return http_response(client_fd, 403, "Forbidden",
+		HTTP403_TYPE, HTTP403_MESSAGE);
 }
 
 bool http_response_404(int client_fd)
 {
-	return http_response(client_fd, 404, "Not found", "application/json",
-		"{"
-			"\"success\":false,"
-			"\"error\":{"
-				"\"code\":404,"
-				"\"message\":\"The requested resource was not found.\""
-			"}"
-		"}"
-	);
+	return http_response(client_fd, 404, "Not found",
+		HTTP404_TYPE, HTTP404_MESSAGE);
 }
 
 bool http_response_409(int client_fd)
 {
-	return http_response(client_fd, 409, "Conflict", "application/json",
-		"{"
-			"\"success\":false,"
-			"\"error\":{"
-				"\"code\":409,"
-				"\"message\":\"An account with this email already exists.\""
-			"}"
-		"}"
-	);
+	return http_response(client_fd, 409, "Conflict",
+		HTTP409_TYPE, HTTP409_MESSAGE);
 }
 
 bool http_response_413(int client_fd)
 {
-	return http_response(client_fd, 413, "Content Too Large", "plain/text", "");
+	return http_response(client_fd, 413, "Content Too Large",
+		HTTP413_TYPE, HTTP413_MESSAGE);
 }
 
 // Unsupported Content-Type
 bool http_response_415(int client_fd)
 {
-	return http_response(client_fd, 415, "Unsupported Media Type", "plain/text", "");
+	return http_response(client_fd, 415, "Unsupported Media Type",
+		HTTP415_TYPE, HTTP415_MESSAGE);
 }
 
 bool http_response_500(int client_fd)
 {
-	return http_response(client_fd, 500, "Internal Server Error", "application/json",
-		"{"
-			"\"success\":false,"
-			"\"error\":{"
-				"\"code\":500,"
-				"\"message\":\"An internal server error occurred.\""
-			"}"
-		"}"
-	);
+	return http_response(client_fd, 500, "Internal Server Error",
+		HTTP500_TYPE, HTTP500_MESSAGE);
 }
 
 char *get_mime_type(char *path)
@@ -219,12 +198,12 @@ bool send_file_to_client(int client_fd, char *filepath)
 	t_ksb	file = k_read_entire_file(filepath, O_RDONLY);
 	if (!file.str) {
 		if (errno = ENOENT) {
-			k_printf("%s:%d: ERROR: File does not exist: %s\n",
+			k_fprintf(2, "%s:%d: ERROR: File does not exist: %s\n",
 				__FILE__, __LINE__, filepath);
 			http_response_404(client_fd);
 		}
 		else {
-			k_printf("%s:%d: ERROR: [%d] %s\n",
+			k_fprintf(2, "%s:%d: ERROR: [%d] %s\n",
 				__FILE__, __LINE__, errno, strerror(errno));
 			http_response_500(client_fd);
 		}
