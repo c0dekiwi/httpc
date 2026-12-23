@@ -19,6 +19,38 @@ void handle_signal(int signal)
 	running = 0;
 }
 
+void	handle_client(int client_fd, size_t thread_id)
+{
+	t_ksb		read_buffer = {0};
+	errno = 0;
+	if (!k_sb_resize(&read_buffer, BUFFER_SIZE)) {
+		k_printf("[THREAD %d]%s:%d: ERROR: k_sb_resize(): [%d] %s\n",
+			thread_id, __FILE__, __LINE__, errno, strerror(errno));
+		return;
+	}
+
+	if (!receive_http(client_fd, &read_buffer)) {
+		http_response_500(client_fd);
+		goto _end;
+	}
+	k_printf("%s\n", read_buffer.str);
+
+	t_http http_details = parse_http((t_ksv){.str=read_buffer.str,.len=read_buffer.len});
+	if (!http_details.method) {
+		k_printf("[THREAD %zu]%s:%d: ERROR: Could not parse HTTP request\n",
+			thread_id, __FILE__, __LINE__);
+		http_response_500(client_fd);
+		goto _end;
+	}
+
+	if (!route_http(client_fd, http_details))
+		k_printf("[THREAD %zu]%s:%d: ERROR: Failed routing\n",
+			thread_id, __FILE__, __LINE__);
+_end:
+	close(client_fd);
+	k_sb_free(&read_buffer);
+}
+
 int main(void)
 {
 	struct sigaction sa = {0};
@@ -30,27 +62,26 @@ int main(void)
 
 
 
-	t_ksb		read_buffer = {0};
-	errno = 0;
-	if (!k_sb_resize(&read_buffer, BUFFER_SIZE)) {
-		k_printf("%s:%d: ERROR: k_sb_resize(): [%d] %s\n",
-			__FILE__, __LINE__, errno, strerror(errno));
+	t_thread_pool	thread_pool;
+	int				server_fd;
+	int				client_fd;
+	saddr_in_t		address;
+
+	int	opt = 1;
+	server_fd = start_server(&address, &opt, PORT);
+	if (server_fd < 0)
 		return 1;
-	}
 
-
-
-	int			server_fd;
-	int			client_fd;
-	saddr_in_t	address;
-
-	int			opt = 1;
-	if ((server_fd = start_server(&address, &opt, PORT)) < 0) {
-		k_sb_free(&read_buffer);
-		return 1;
-	}
 	k_printf("Server running at http://localhost:%d\n"
 		"Press CTRL+C to stop the server.\n\n", PORT);
+
+	if (!pool_init(&thread_pool)) {
+		k_fprintf(2, "%s:%d: ERROR: Failed to initialise thread pool.\n",
+			__FILE__, __LINE__);
+		k_printf("Stopping server.\n");
+		close(server_fd);
+		return 1;
+	}
 
 	while (running) {
 		client_fd = accept(server_fd, NULL, NULL);
@@ -64,30 +95,13 @@ int main(void)
 			continue;
 		}
 
-		if (!receive_http(client_fd, &read_buffer)) {
-			http_response_500(client_fd);
-			close(client_fd);
-			continue;
-		}
-		k_printf("%s\n", read_buffer.str);
-
-		t_http http_details = parse_http((t_ksv){.str=read_buffer.str,.len=read_buffer.len});
-		if (!http_details.method) {
-			k_printf("%s:%d: ERROR: Could not parse HTTP request\n", __FILE__, __LINE__);
-			http_response_400(client_fd);
-			close(client_fd);
-			continue;
-		}
-
-		if (!route_http(client_fd, http_details))
-			k_printf("%s:%d: ERROR: Failed routing\n", __FILE__, __LINE__);
-
-		close(client_fd);
+		pool_submit(&thread_pool, client_fd);
+//		handle_client(client_fd, 0);
 	}
 	k_printf("\e[0G\e[K\nStopping server...\n");
 
+	pool_shutdown(&thread_pool);
 	close(server_fd);
-	k_sb_free(&read_buffer);
 
 	k_printf("Server stopped.\n");
 	return 0;

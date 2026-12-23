@@ -17,6 +17,7 @@ SRCF= \
 		router.c \
 		http_parser.c \
 		http_response.c \
+		thread_pool.c \
 	) \
 	$(addprefix handlers/, \
 		register.c \

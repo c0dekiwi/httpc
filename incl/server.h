@@ -3,8 +3,11 @@
 
 #include <netinet/in.h>
 
+#include "libk.h"
 #include "libk_sv.h"
 #include "libk_sb.h"
+
+#include "thread_pool.h"
 
 #define PORT 8000
 #define BUFFER_SIZE 1024 * 10
