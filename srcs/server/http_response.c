@@ -200,10 +200,21 @@ char *get_mime_type(char *path)
 
 bool send_file_to_client(int client_fd, char *filepath)
 {
+	bool	retry = true;
+
+_retry:
 	errno = 0;
 	t_ksb	file = k_read_entire_file(filepath, O_RDONLY);
 	if (!file.str) {
 		if (errno = ENOENT) {
+			if (retry) {
+				size_t	len = k_strlen(filepath);
+				if (filepath[len - 1] != '/')
+					filepath[len++] = '/';
+				k_strcpy(&filepath[len], "index.html");
+				retry = false;
+				goto _retry;
+			}
 			k_fprintf(2, "%s:%d: ERROR: File does not exist: %s\n",
 				__FILE__, __LINE__, filepath);
 			http_response_404(client_fd);
