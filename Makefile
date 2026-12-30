@@ -20,6 +20,7 @@ SRCF= \
 		thread_pool.c \
 	) \
 	$(addprefix handlers/, \
+		post.c \
 	)
 SRCS=$(patsubst %, $(SRCD)/%, $(SRCF))
 
@@ -41,6 +42,11 @@ test:
 libk:
 	make -sC libk
 
+init:
+	@echo -en "\e[1mIntialising project...\e[0m"
+	@mkdir -p $(dir $(OBJS))
+	@echo -e " \e[1;32m[ DONE ]\e[0m"
+
 all: libk $(PROG)
 
 clean:
@@ -51,4 +57,4 @@ fclean: clean
 
 re: fclean all
 
-.PHONY: all clean fclean re libk
+.PHONY: all clean fclean re libk init

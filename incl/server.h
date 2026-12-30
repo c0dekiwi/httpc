@@ -56,4 +56,8 @@ bool	http_response_404(int client_fd);
 bool	http_response_409(int client_fd);
 bool	http_response_500(int client_fd);
 
+///////////////////////
+bool	http_post_post(int client_fd, t_http http);
+///////////////////////
+
 #endif // SERVER_H

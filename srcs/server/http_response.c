@@ -42,9 +42,9 @@ bool receive_http(int client_fd, t_ksb *rb)
 			return false;
 		}
 		rb->len += w;
-		rb->str[rb->len] = 0;
 		if (!w) break;
 	}
+	rb->str[rb->len] = 0;
 	if (!k_strstr(rb->str, "\r\n\r\n")) {
 		k_fprintf(2, "%s:%d: ERROR: Empty line not found before end of transmission.\n",
 			__FILE__, __LINE__);
@@ -93,6 +93,7 @@ bool receive_http(int client_fd, t_ksb *rb)
 
 //		k_printf("INFO: %ld %zu %s\n\n", expected_len, k_strlen(content_line), content_line);
 	}
+	rb->str[rb->len] = 0;
 
 	return true;
 }
